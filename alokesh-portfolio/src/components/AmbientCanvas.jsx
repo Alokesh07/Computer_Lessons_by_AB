@@ -64,5 +64,9 @@ export default function AmbientCanvas() {
     };
   }, []);
 
-  return <canvas aria-hidden="true" className="ambient-canvas" ref={canvasRef} />;
+  return (
+    <div aria-hidden="true">
+      <canvas className="ambient-canvas" ref={canvasRef} />
+    </div>
+  );
 }

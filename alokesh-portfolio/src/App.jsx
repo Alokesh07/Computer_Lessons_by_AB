@@ -9,6 +9,21 @@ import Portfolio from "./components/Portfolio.jsx";
 import { useIndianFestivals } from "./hooks/useIndianFestivals.js";
 import { useReveal } from "./hooks/useReveal.js";
 
+function FestivalExperience({ event, theme, onClose }) {
+  if (!event) return null;
+
+  switch (theme) {
+    case "diwali":
+      return <DiwaliWebapp event={event} onClose={onClose} />;
+    case "patriotic":
+      return <PatrioticOverlay event={event} onClose={onClose} />;
+    case "observance":
+      return <ObservanceOverlay event={event} onClose={onClose} />;
+    default:
+      return <FestivalOverlay event={event} onClose={onClose} />;
+  }
+}
+
 export default function App() {
   const { activeFestival, error, upcoming, status } = useIndianFestivals();
   const [festivalExperience, setFestivalExperience] = useState(null);
@@ -64,17 +79,11 @@ export default function App() {
         onOpenFestival={openFestival}
       />
       {status === "error" && (
-        <p className="calendar-error" role="status">
+        <output className="calendar-error">
           Indian festival calendar could not sync: {error}
-        </p>
+        </output>
       )}
-      {festivalExperience && (festivalTheme === "diwali"
-        ? <DiwaliWebapp event={festivalExperience} onClose={closeFestival} />
-        : festivalTheme === "patriotic"
-          ? <PatrioticOverlay event={festivalExperience} onClose={closeFestival} />
-          : festivalTheme === "observance"
-            ? <ObservanceOverlay event={festivalExperience} onClose={closeFestival} />
-            : <FestivalOverlay event={festivalExperience} onClose={closeFestival} />)}
+      <FestivalExperience event={festivalExperience} onClose={closeFestival} theme={festivalTheme} />
       <AgentAssistant />
     </>
   );

@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { ArrowDownRight, X } from "lucide-react";
 
 function getObservanceCopy(name) {
@@ -59,6 +59,7 @@ function ObservanceMotif({ type }) {
 }
 
 export default function ObservanceOverlay({ event, onClose }) {
+  const dialogRef = useRef(null);
   const copy = getObservanceCopy(event.name);
   const eventTitle = event.name.replaceAll("/", " / ");
   const date = new Intl.DateTimeFormat("en-IN", {
@@ -69,20 +70,27 @@ export default function ObservanceOverlay({ event, onClose }) {
   }).format(new Date(`${event.date}T12:00:00+05:30`));
 
   useEffect(() => {
+    const dialog = dialogRef.current;
+    if (!dialog) return undefined;
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
-    function closeOnEscape(keyEvent) {
-      if (keyEvent.key === "Escape") onClose();
-    }
-    window.addEventListener("keydown", closeOnEscape);
+    if (!dialog.open) dialog.showModal();
     return () => {
+      if (dialog.open) dialog.close();
       document.body.style.overflow = previousOverflow;
-      window.removeEventListener("keydown", closeOnEscape);
     };
-  }, [onClose]);
+  }, []);
 
   return (
-    <div aria-label={`${eventTitle} observance`} aria-modal="true" className={`observance-overlay observance-overlay--${copy.motif}`} role="dialog">
+    <dialog
+      aria-label={`${eventTitle} observance`}
+      className={`observance-overlay observance-overlay--${copy.motif}`}
+      onCancel={(cancelEvent) => {
+        cancelEvent.preventDefault();
+        onClose();
+      }}
+      ref={dialogRef}
+    >
       <header className="observance-header">
         <a href="#home" onClick={onClose}>A QUIET MOMENT</a>
         <span>{date}</span>
@@ -105,6 +113,6 @@ export default function ObservanceOverlay({ event, onClose }) {
         <span>HELD WITH RESPECT.</span>
         <button onClick={onClose} type="button">RETURN TO PORTFOLIO <ArrowDownRight size={14} /></button>
       </footer>
-    </div>
+    </dialog>
   );
 }

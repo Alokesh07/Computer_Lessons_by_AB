@@ -25,7 +25,25 @@ const artworkLabels = {
   marigold: "LIGHT · JOY · TOGETHER"
 };
 
+const earlyFestivalThemes = new Set([
+  "holi",
+  "eid",
+  "winter",
+  "chhath",
+  "pongal",
+  "ganesh",
+  "durga",
+  "onam",
+  "lohri",
+  "vasant"
+]);
+
 function FestivalSymbol({ theme }) {
+  const Symbol = earlyFestivalThemes.has(theme) ? FestivalSymbolEarly : FestivalSymbolLate;
+  return <Symbol theme={theme} />;
+}
+
+function FestivalSymbolEarly({ theme }) {
   if (theme === "holi") {
     return (
       <svg viewBox="0 0 220 220" aria-hidden="true">
@@ -169,6 +187,10 @@ function FestivalSymbol({ theme }) {
     );
   }
 
+  return null;
+}
+
+function FestivalSymbolLate({ theme }) {
   if (theme === "buddha") {
     return (
       <svg viewBox="0 0 220 220" aria-hidden="true">

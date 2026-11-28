@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ArrowDownRight, Heart, X } from "lucide-react";
 
 function getPatrioticCopy(name) {
@@ -93,6 +93,7 @@ function IndiaFlag() {
 
 export default function PatrioticOverlay({ event, onClose }) {
   const [reflected, setReflected] = useState(false);
+  const dialogRef = useRef(null);
   const copy = getPatrioticCopy(event.name);
   const eventTitle = event.name.replaceAll("/", " / ");
   const date = new Intl.DateTimeFormat("en-IN", {
@@ -103,20 +104,27 @@ export default function PatrioticOverlay({ event, onClose }) {
   }).format(new Date(`${event.date}T12:00:00+05:30`));
 
   useEffect(() => {
+    const dialog = dialogRef.current;
+    if (!dialog) return undefined;
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
-    function closeOnEscape(keyEvent) {
-      if (keyEvent.key === "Escape") onClose();
-    }
-    window.addEventListener("keydown", closeOnEscape);
+    if (!dialog.open) dialog.showModal();
     return () => {
+      if (dialog.open) dialog.close();
       document.body.style.overflow = previousOverflow;
-      window.removeEventListener("keydown", closeOnEscape);
     };
-  }, [onClose]);
+  }, []);
 
   return (
-    <div aria-label={`${eventTitle} observance`} aria-modal="true" className="patriotic-overlay" role="dialog">
+    <dialog
+      aria-label={`${eventTitle} observance`}
+      className="patriotic-overlay"
+      onCancel={(cancelEvent) => {
+        cancelEvent.preventDefault();
+        onClose();
+      }}
+      ref={dialogRef}
+    >
       <header className="patriotic-header">
         <a className="patriotic-wordmark" href="#home" onClick={onClose}><span>IN</span> INDIA, TOGETHER</a>
         <p><i /> MOMENT OF REMEMBRANCE <i /></p>
@@ -146,6 +154,6 @@ export default function PatrioticOverlay({ event, onClose }) {
         <span>WITH RESPECT FOR THE PEOPLE AND IDEALS THAT SHAPE INDIA.</span>
         <button onClick={onClose} type="button">RETURN TO PORTFOLIO <ArrowDownRight size={14} /></button>
       </footer>
-    </div>
+    </dialog>
   );
 }

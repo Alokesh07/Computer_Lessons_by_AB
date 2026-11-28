@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   ArrowDown,
   ArrowDownRight,
@@ -10,7 +10,7 @@ import {
   Database,
   GraduationCap,
   Layers3,
-  Linkedin,
+  LinkedinIcon,
   Mail,
   MapPin,
   Menu,
@@ -28,6 +28,16 @@ const navigation = [
   ["About", "#about"],
   ["Contact", "#contact"]
 ];
+
+function getFestivalLabel(nextFestival, festivalStatus) {
+  if (nextFestival) return `${nextFestival.name} · ${nextFestival.date}`;
+  if (festivalStatus === "error") return "CALENDAR OFFLINE";
+  return "NO UPCOMING DATES";
+}
+
+function getFestivalSyncLabel(festivalStatus) {
+  return festivalStatus === "loading" ? "SYNCING INDIA CALENDAR" : "INDIA FESTIVAL MODE";
+}
 
 function SectionHeading({ index, title, caption }) {
   return (
@@ -101,7 +111,7 @@ function Hero({ nextFestival, festivalStatus, onOpenFestival }) {
           <a className="button button-quiet" href="#contact"><span className="button-play">↗</span> LET&apos;S CONNECT</a>
         </div>
         <div className="hero-socials" data-reveal>
-          <a aria-label="LinkedIn profile" href={profile.linkedIn} rel="noreferrer" target="_blank"><Linkedin size={16} /></a>
+          <a aria-label="LinkedIn profile" href={profile.linkedIn} rel="noreferrer" target="_blank"><LinkedinIcon size={16} /></a>
           <a aria-label="Email Alokesh" href={`mailto:${profile.email}`}><Mail size={16} /></a>
           <span className="social-line" />
           <span>OPEN TO BUILDING WHAT&apos;S NEXT</span>
@@ -137,8 +147,8 @@ function Hero({ nextFestival, festivalStatus, onOpenFestival }) {
         >
           <span className="festival-teaser-icon"><Sparkles size={15} /></span>
           <span className="festival-teaser-text">
-            <small>{festivalStatus === "loading" ? "SYNCING INDIA CALENDAR" : "INDIA FESTIVAL MODE"}</small>
-            <strong>{nextFestival ? `${nextFestival.name} · ${nextFestival.date}` : festivalStatus === "error" ? "CALENDAR OFFLINE" : "NO UPCOMING DATES"}</strong>
+            <small>{getFestivalSyncLabel(festivalStatus)}</small>
+            <strong>{getFestivalLabel(nextFestival, festivalStatus)}</strong>
           </span>
           <ArrowUpRight size={16} />
         </button>
@@ -335,9 +345,12 @@ function Contact() {
   function handleSubmit(event) {
     event.preventDefault();
     const formData = new FormData(event.currentTarget);
-    const subject = encodeURIComponent(`Portfolio inquiry from ${formData.get("name")}`);
+    const name = getFormTextValue(formData, "name");
+    const email = getFormTextValue(formData, "email");
+    const message = getFormTextValue(formData, "message");
+    const subject = encodeURIComponent(`Portfolio inquiry from ${name}`);
     const body = encodeURIComponent(
-      `${formData.get("message")}\n\nFrom: ${formData.get("name")} (${formData.get("email")})`
+      `${message}\n\nFrom: ${name} (${email})`
     );
     window.location.href = `mailto:${profile.email}?subject=${subject}&body=${body}`;
     setSubmitted(true);
@@ -351,10 +364,10 @@ function Contact() {
           <h2>Have a good<br /><span>problem?</span></h2>
           <p>I&apos;m always up for building useful things with thoughtful people. Tell me what you&apos;re working on.</p>
           <a className="email-link" href={`mailto:${profile.email}`}>{profile.email}<ArrowUpRight size={16} /></a>
-          <a className="linkedin-link" href={profile.linkedIn} rel="noreferrer" target="_blank"><Linkedin size={15} /> CONNECT ON LINKEDIN</a>
+          <a className="linkedin-link" href={profile.linkedIn} rel="noreferrer" target="_blank"><LinkedinIcon size={15} /> CONNECT ON LINKEDIN</a>
         </div>
         <form className="contact-form" data-reveal onSubmit={handleSubmit}>
-          <div className="contact-form-top"><span>NEW MESSAGE</span><span><span className="availability-led" /> END-TO-END ENCRYPTED? NO. JUST HUMAN.</span></div>
+          <div className="contact-form-top"><span>NEW MESSAGE</span><span><span className="availability-led" />{" "}END-TO-END ENCRYPTED? NO. JUST HUMAN.</span></div>
           <label htmlFor="contact-name">YOUR NAME</label>
           <input autoComplete="name" id="contact-name" maxLength="80" name="name" placeholder="How should I address you?" required />
           <label htmlFor="contact-email">EMAIL ADDRESS</label>
@@ -369,6 +382,11 @@ function Contact() {
   );
 }
 
+function getFormTextValue(formData, fieldName) {
+  const value = formData.get(fieldName);
+  return typeof value === "string" ? value : "";
+}
+
 function Footer() {
   return (
     <footer className="footer page-width">
@@ -381,30 +399,38 @@ function Footer() {
 }
 
 function ProjectDialog({ project, onClose }) {
+  const dialogRef = useRef(null);
+
   useEffect(() => {
     if (!project) return undefined;
+    const dialog = dialogRef.current;
+    if (!dialog) return undefined;
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
-    function closeOnEscape(event) {
-      if (event.key === "Escape") onClose();
-    }
-    window.addEventListener("keydown", closeOnEscape);
+    if (!dialog.open) dialog.showModal();
     return () => {
+      if (dialog.open) dialog.close();
       document.body.style.overflow = previousOverflow;
-      window.removeEventListener("keydown", closeOnEscape);
     };
-  }, [onClose, project]);
+  }, [project]);
 
   if (!project) return null;
 
   return (
-    <div className="project-dialog-backdrop" onClick={onClose} role="presentation">
+    <dialog
+      aria-labelledby="project-dialog-title"
+      className="project-dialog-backdrop"
+      onCancel={(cancelEvent) => {
+        cancelEvent.preventDefault();
+        onClose();
+      }}
+      onClick={(clickEvent) => {
+        if (clickEvent.target === clickEvent.currentTarget) onClose();
+      }}
+      ref={dialogRef}
+    >
       <section
-        aria-labelledby="project-dialog-title"
-        aria-modal="true"
         className="project-dialog"
-        onClick={(event) => event.stopPropagation()}
-        role="dialog"
       >
         <button aria-label="Close project details" autoFocus className="dialog-close" onClick={onClose} type="button"><X size={19} /></button>
         <p className="eyebrow">CASE STUDY / {project.number}</p>
@@ -413,7 +439,7 @@ function ProjectDialog({ project, onClose }) {
         <div className="tag-list">{project.stack.map((item) => <span key={item}>{item}</span>)}</div>
         <a className="button button-primary" href="#contact" onClick={onClose}>DISCUSS A SIMILAR BUILD <ArrowUpRight size={15} /></a>
       </section>
-    </div>
+    </dialog>
   );
 }
 

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { ArrowDown, Check, ChevronDown, Code2, LoaderCircle, Send, ShieldCheck, Sparkles, X } from "lucide-react";
+import { ArrowDown, Check, ChevronDown, Code2, LoaderCircle, Send, ShieldCheck, X } from "lucide-react";
 
 const welcomeMessage = {
   role: "assistant",
@@ -48,6 +48,165 @@ function AssistantMark() {
       <circle cx="21" cy="21" r="4.3" />
       <path d="M31.5 6.5v6m-3-3h6M10.5 29.5v6m-3-3h6" />
     </svg>
+  );
+}
+
+function getStatusLabel(status) {
+  if (status.loading) return "CONNECTING";
+  if (!status.enabled) return "LOCAL DEV SERVER REQUIRED";
+  if (!status.configured) return "SETUP NEEDED";
+  return status.model ? `READY · ${status.model}` : "READY";
+}
+
+function getDiffLineMarker(kind) {
+  if (kind === "added") return "+";
+  if (kind === "removed") return "−";
+  if (kind === "context") return " ";
+  return "…";
+}
+
+function ProviderSetup({ status }) {
+  if (status.configured && status.enabled) {
+    return (
+      <div className="nova-provider-note">
+        Prompts and relevant source files go to <strong>{status.endpointHost}</strong>. Review every proposed edit before applying.
+      </div>
+    );
+  }
+
+  const heading = status.enabled ? "Connect your AI" : "Run the local dev server";
+  const description = status.error || "NOVA's source editing runs only in local development.";
+  return (
+    <div className="nova-setup-notice">
+      <strong>{heading}</strong>
+      <p>{description}</p>
+      <p>Set <code>NOVA_API_KEY</code> and <code>NOVA_MODEL</code> in the server environment, then restart <code>npm run dev</code>.</p>
+      <small>OpenAI-compatible APIs and local model servers are supported. Keys stay on the server.</small>
+    </div>
+  );
+}
+
+function ProposalDiff({ change }) {
+  const lines = createDiffPreview(change.original, change.updated);
+  return (
+    <details className="nova-diff-file">
+      <summary><span>{change.path}</span><ArrowDown size={13} /></summary>
+      <pre>{lines.map((line, index) => (
+        <span className={`nova-diff-line nova-diff-line--${line.kind}`} key={`${index}-${line.kind}`}>
+          <i>{getDiffLineMarker(line.kind)}</i>
+          {line.text || " "}
+        </span>
+      ))}</pre>
+    </details>
+  );
+}
+
+function ProposalReview({ proposal, busy, onApprove, onDiscard }) {
+  if (!proposal) return null;
+
+  const fileCount = proposal.changes.length;
+  return (
+    <section aria-label="Proposed code changes" className="nova-proposal">
+      <div className="nova-proposal-heading">
+        <Code2 size={15} />
+        <strong>CHANGE PROPOSAL</strong>
+        <span>{fileCount} FILE{fileCount === 1 ? "" : "S"}</span>
+      </div>
+      <p>Review the diff. NOVA cannot apply it until you choose approve.</p>
+      <div className="nova-diff-list">
+        {proposal.changes.map((change) => <ProposalDiff change={change} key={change.path} />)}
+      </div>
+      <div className="nova-proposal-actions">
+        <button className="nova-approve" disabled={busy} onClick={onApprove} type="button"><Check size={15} /> APPROVE & APPLY</button>
+        <button className="nova-discard" disabled={busy} onClick={onDiscard} type="button">DISCARD</button>
+      </div>
+    </section>
+  );
+}
+
+function ConversationMessages({ messages, busy, pendingProposal, notice, onApprove, onDiscard, messageListRef }) {
+  return (
+    <div aria-live="polite" className="nova-message-list" ref={messageListRef}>
+      {messages.map((message, index) => (
+        <article className={`nova-message nova-message--${message.role}`} key={`${message.role}-${index}`}>
+          {message.role === "assistant" && <span className="nova-message-mark"><AssistantMark /></span>}
+          <p>{message.content}</p>
+        </article>
+      ))}
+      {busy && (
+        <div className="nova-thinking">
+          <LoaderCircle size={15} />
+          <span>{pendingProposal ? "SAVING YOUR DECISION…" : "THINKING THROUGH THE CHANGE…"}</span>
+        </div>
+      )}
+      <ProposalReview proposal={pendingProposal} busy={busy} onApprove={onApprove} onDiscard={onDiscard} />
+      {notice && <p className="nova-notice" role="alert">{notice}</p>}
+    </div>
+  );
+}
+
+function AssistantPanel({
+  status,
+  messages,
+  draft,
+  pendingProposal,
+  busy,
+  notice,
+  usage,
+  canPrompt,
+  messageListRef,
+  promptRef,
+  onMinimize,
+  onDraftChange,
+  onPromptKeyDown,
+  onSend,
+  onApprove,
+  onDiscard
+}) {
+  return (
+    <aside aria-label="NOVA portfolio assistant" className="nova-panel">
+      <header className="nova-panel-header">
+        <div className="nova-panel-brand">
+          <span className="nova-panel-mark"><AssistantMark /></span>
+          <span><strong>NOVA</strong><small>PORTFOLIO AGENT</small></span>
+        </div>
+        <button aria-label="Minimize NOVA" className="nova-minimize" onClick={onMinimize} type="button"><ChevronDown size={18} /></button>
+      </header>
+      <div className={`nova-status${status.configured && status.enabled ? " nova-status--ready" : ""}`}>
+        <span className="nova-status-light" />
+        <span>{getStatusLabel(status)}</span>
+        {status.configured && status.enabled && <span className="nova-local-tag"><ShieldCheck size={12} /> LOCAL</span>}
+      </div>
+      <ProviderSetup status={status} />
+      {usage && status.configured && status.enabled && (
+        <p className="nova-token-usage">TOKENS · prompt {usage.promptTokens} · completion {usage.completionTokens} · total {usage.totalTokens}</p>
+      )}
+      <ConversationMessages
+        busy={busy}
+        messageListRef={messageListRef}
+        messages={messages}
+        notice={notice}
+        onApprove={onApprove}
+        onDiscard={onDiscard}
+        pendingProposal={pendingProposal}
+      />
+      <form className="nova-prompt-form" onSubmit={onSend}>
+        <label className="sr-only" htmlFor="nova-prompt">Tell NOVA what to change</label>
+        <textarea
+          disabled={!canPrompt}
+          id="nova-prompt"
+          maxLength={4000}
+          onChange={onDraftChange}
+          onKeyDown={onPromptKeyDown}
+          placeholder={pendingProposal ? "Approve or discard the current proposal first…" : "Describe a design or feature change…"}
+          ref={promptRef}
+          rows={2}
+          value={draft}
+        />
+        <button aria-label="Send request to NOVA" disabled={!canPrompt || !draft.trim()} type="submit"><Send size={16} /></button>
+        <small>CTRL + ENTER TO SEND · HUMAN APPROVAL REQUIRED</small>
+      </form>
+    </aside>
   );
 }
 
@@ -165,13 +324,6 @@ export default function AgentAssistant() {
   }
 
   const canPrompt = status.enabled && status.configured && !busy && !pendingProposal;
-  const statusLabel = status.loading
-    ? "CONNECTING"
-    : !status.enabled
-      ? "LOCAL DEV SERVER REQUIRED"
-      : status.configured
-        ? `READY${status.model ? ` · ${status.model}` : ""}`
-        : "SETUP NEEDED";
 
   return (
     <>
@@ -188,86 +340,29 @@ export default function AgentAssistant() {
         <span className="nova-launcher-pulse" />
       </button>
       {open && (
-        <aside aria-label="NOVA portfolio assistant" className="nova-panel">
-          <header className="nova-panel-header">
-            <div className="nova-panel-brand">
-              <span className="nova-panel-mark"><AssistantMark /></span>
-              <span><strong>NOVA</strong><small>PORTFOLIO AGENT</small></span>
-            </div>
-            <button aria-label="Minimize NOVA" className="nova-minimize" onClick={() => setOpen(false)} type="button"><ChevronDown size={18} /></button>
-          </header>
-          <div className={`nova-status${status.configured && status.enabled ? " nova-status--ready" : ""}`}>
-            <span className="nova-status-light" />
-            <span>{statusLabel}</span>
-            {status.configured && status.enabled && <span className="nova-local-tag"><ShieldCheck size={12} /> LOCAL</span>}
-          </div>
-          {!status.configured || !status.enabled ? (
-            <div className="nova-setup-notice">
-              <strong>{status.enabled ? "Connect your AI" : "Run the local dev server"}</strong>
-              <p>{status.error || "NOVA's source editing runs only in local development."}</p>
-              <p>Set <code>NOVA_API_KEY</code> and <code>NOVA_MODEL</code> in the server environment, then restart <code>npm run dev</code>.</p>
-              <small>OpenAI-compatible APIs and local model servers are supported. Keys stay on the server.</small>
-            </div>
-          ) : (
-            <div className="nova-provider-note">
-              Prompts and relevant source files go to <strong>{status.endpointHost}</strong>. Review every proposed edit before applying.
-              {usage && <span className="nova-token-usage">TOKENS · prompt {usage.promptTokens} · completion {usage.completionTokens} · total {usage.totalTokens}</span>}
-            </div>
-          )}
-          <div aria-live="polite" className="nova-message-list" ref={messageListRef}>
-            {messages.map((message, index) => (
-              <article className={`nova-message nova-message--${message.role}`} key={`${message.role}-${index}`}>
-                {message.role === "assistant" && <span className="nova-message-mark"><AssistantMark /></span>}
-                <p>{message.content}</p>
-              </article>
-            ))}
-            {busy && (
-              <div className="nova-thinking"><LoaderCircle size={15} /><span>{pendingProposal ? "SAVING YOUR DECISION…" : "THINKING THROUGH THE CHANGE…"}</span></div>
-            )}
-            {pendingProposal && (
-              <section aria-label="Proposed code changes" className="nova-proposal">
-                <div className="nova-proposal-heading"><Code2 size={15} /><strong>CHANGE PROPOSAL</strong><span>{pendingProposal.changes.length} FILE{pendingProposal.changes.length === 1 ? "" : "S"}</span></div>
-                <p>Review the diff. NOVA cannot apply it until you choose approve.</p>
-                <div className="nova-diff-list">
-                  {pendingProposal.changes.map((change) => (
-                    <details className="nova-diff-file" key={change.path}>
-                      <summary><span>{change.path}</span><ArrowDown size={13} /></summary>
-                      <pre>{createDiffPreview(change.original, change.updated).map((line, index) => (
-                        <span className={`nova-diff-line nova-diff-line--${line.kind}`} key={`${index}-${line.kind}`}><i>{line.kind === "added" ? "+" : line.kind === "removed" ? "−" : line.kind === "context" ? " " : "…"}</i>{line.text || " "}</span>
-                      ))}</pre>
-                    </details>
-                  ))}
-                </div>
-                <div className="nova-proposal-actions">
-                  <button className="nova-approve" disabled={busy} onClick={approveProposal} type="button"><Check size={15} /> APPROVE & APPLY</button>
-                  <button className="nova-discard" disabled={busy} onClick={discardProposal} type="button">DISCARD</button>
-                </div>
-              </section>
-            )}
-            {notice && <p className="nova-notice" role="alert">{notice}</p>}
-          </div>
-          <form className="nova-prompt-form" onSubmit={sendPrompt}>
-            <label className="sr-only" htmlFor="nova-prompt">Tell NOVA what to change</label>
-            <textarea
-              disabled={!canPrompt}
-              id="nova-prompt"
-              maxLength={4000}
-              onChange={(event) => setDraft(event.target.value)}
-              onKeyDown={(event) => {
-                if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
-                  event.preventDefault();
-                  event.currentTarget.form.requestSubmit();
-                }
-              }}
-              placeholder={pendingProposal ? "Approve or discard the current proposal first…" : "Describe a design or feature change…"}
-              ref={promptRef}
-              rows={2}
-              value={draft}
-            />
-            <button aria-label="Send request to NOVA" disabled={!canPrompt || !draft.trim()} type="submit"><Send size={16} /></button>
-            <small>CTRL + ENTER TO SEND · HUMAN APPROVAL REQUIRED</small>
-          </form>
-        </aside>
+        <AssistantPanel
+          busy={busy}
+          canPrompt={canPrompt}
+          draft={draft}
+          messageListRef={messageListRef}
+          messages={messages}
+          notice={notice}
+          onApprove={approveProposal}
+          onDiscard={discardProposal}
+          onDraftChange={(event) => setDraft(event.target.value)}
+          onMinimize={() => setOpen(false)}
+          onPromptKeyDown={(event) => {
+            if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
+              event.preventDefault();
+              event.currentTarget.form.requestSubmit();
+            }
+          }}
+          onSend={sendPrompt}
+          pendingProposal={pendingProposal}
+          promptRef={promptRef}
+          status={status}
+          usage={usage}
+        />
       )}
     </>
   );

@@ -250,7 +250,8 @@ const festivalCopy = {
 
 export function getFestivalTheme(name) {
   const themes = [
-    [/independence|netaji|subhas|republic|gandhi jayanti|constitution|kargil|vijay diwas|army day|navy day|air force day|martyr|armed forces|parakram diwas|national youth day|flag day|national science day|national technology day|ambedkar jayanti|shivaji jayanti|rabindranath|birthday of rabindranath/i, "patriotic"],
+    [/independence|netaji|subhas|republic|gandhi jayanti|constitution|kargil|vijay diwas|army day|navy day|air force day|martyr|armed forces|parakram diwas/i, "patriotic"],
+    [/national youth day|flag day|national science day|national technology day|ambedkar jayanti|shivaji jayanti|rabindranath|birthday of rabindranath/i, "patriotic"],
     [/diwali|deepavali|naraka chaturdas/i, "diwali"],
     [/holika dahana/i, "holika"],
     [/holi|rangwali|dolyatra/i, "holi"],
@@ -469,23 +470,23 @@ export default function FestivalOverlay({ event, onClose }) {
   const [copied, setCopied] = useState(false);
   const soundContext = useRef(null);
   const actionRef = useRef(null);
+  const overlayRef = useRef(null);
   const festivalTheme = getFestivalTheme(event.name);
   const eventTitle = event.name.replaceAll("/", " / ");
   const copy = festivalCopy[festivalTheme] || festivalCopy.marigold;
 
   useEffect(() => {
+    const dialog = overlayRef.current;
+    if (!dialog) return undefined;
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
-    function closeOnEscape(keyEvent) {
-      if (keyEvent.key === "Escape") onClose();
-    }
-    window.addEventListener("keydown", closeOnEscape);
+    if (!dialog.open) dialog.showModal();
     return () => {
+      if (dialog.open) dialog.close();
       document.body.style.overflow = previousOverflow;
-      window.removeEventListener("keydown", closeOnEscape);
       soundContext.current?.close();
     };
-  }, [onClose]);
+  }, []);
 
   function celebrateFestival() {
     if (paused) return;
@@ -541,7 +542,15 @@ export default function FestivalOverlay({ event, onClose }) {
   }
 
   return (
-    <div className={`festival-overlay festival-overlay--${festivalTheme}`} role="presentation">
+    <dialog
+      aria-label={`${eventTitle} festival experience`}
+      className={`festival-overlay festival-overlay--${festivalTheme}`}
+      onCancel={(cancelEvent) => {
+        cancelEvent.preventDefault();
+        onClose();
+      }}
+      ref={overlayRef}
+    >
       <CelebrationCanvas actionRef={actionRef} active={!paused} autoShow={autoShow} onSparkCount={setSparkCount} />
     {festivalTheme === "diwali" && <div className="festival-rangoli" aria-hidden="true">
         <svg viewBox="0 0 500 500" fill="none"><circle cx="250" cy="250" r="230" /><circle cx="250" cy="250" r="180" /><circle cx="250" cy="250" r="120" /><polygon points="250,40 300,170 450,150 340,250 440,360 300,330 250,470 200,330 60,360 160,250 50,150 200,170" /></svg>
@@ -579,6 +588,6 @@ export default function FestivalOverlay({ event, onClose }) {
         </section>
       </main>
       <footer className="festival-footer"><span>THIS EXPERIENCE APPEARS TWO DAYS BEFORE THE FESTIVAL THROUGH FESTIVAL DAY.</span><button onClick={onClose} type="button">BACK TO PORTFOLIO <ArrowDownRight size={14} /></button></footer>
-    </div>
+    </dialog>
   );
 }

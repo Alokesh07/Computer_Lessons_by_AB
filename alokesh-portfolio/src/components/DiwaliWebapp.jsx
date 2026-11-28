@@ -46,22 +46,22 @@ export default function DiwaliWebapp({ event, onClose }) {
   const actionRef = useRef(null);
   const soundContext = useRef(null);
   const wishDialog = useRef(null);
+  const overlayRef = useRef(null);
   const eventTitle = event.name.replaceAll("/", " / ");
   const greeting = `🪔 Happy Diwali, ${recipient.trim() || "Friend"}! 🪔\n\n${blessing}\n\nWarmest wishes,\n${sender.trim() || "A Well-Wisher"} ✨`;
 
   useEffect(() => {
+    const dialog = overlayRef.current;
+    if (!dialog) return undefined;
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
-    function closeOnEscape(keyEvent) {
-      if (keyEvent.key === "Escape" && !wishDialog.current?.open) onClose();
-    }
-    window.addEventListener("keydown", closeOnEscape);
+    if (!dialog.open) dialog.showModal();
     return () => {
+      if (dialog.open) dialog.close();
       document.body.style.overflow = previousOverflow;
-      window.removeEventListener("keydown", closeOnEscape);
       soundContext.current?.close();
     };
-  }, [onClose]);
+  }, []);
 
   useEffect(() => {
     const dialog = wishDialog.current;
@@ -137,7 +137,16 @@ export default function DiwaliWebapp({ event, onClose }) {
   }
 
   return (
-    <div className={`diwali-webapp festival-palette--${palettes[paletteIndex]}`} role="presentation">
+    <dialog
+      aria-label="Interactive Diwali festival experience"
+      className={`diwali-webapp festival-palette--${palettes[paletteIndex]}`}
+      onCancel={(cancelEvent) => {
+        if (wishDialog.current?.open) return;
+        cancelEvent.preventDefault();
+        onClose();
+      }}
+      ref={overlayRef}
+    >
       <CelebrationCanvas actionRef={actionRef} active={!paused} autoShow={autoShow} onSparkCount={setSparkCount} />
       <svg className="diwali-webapp-rangoli" viewBox="0 0 500 500" fill="none" aria-hidden="true">
         <circle cx="250" cy="250" r="230" /><circle cx="250" cy="250" r="180" />
@@ -196,6 +205,6 @@ export default function DiwaliWebapp({ event, onClose }) {
         </div>
         <p aria-live="polite" className="diwali-wish-status">{wishMessage || <><Check size={13} /> Your greeting stays in this browser.</>}</p>
       </dialog>
-    </div>
+    </dialog>
   );
 }
