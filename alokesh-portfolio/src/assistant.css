@@ -66,6 +66,7 @@
 .nova-setup-notice small { display: block; margin-top: .42rem; color: #7d8c93; font-size: .56rem; line-height: 1.5; }
 .nova-provider-note { margin: .62rem .85rem 0; border-left: 2px solid rgba(126, 238, 255, .3); padding: .35rem .5rem; color: #899da7; font-size: .56rem; line-height: 1.5; }
 .nova-provider-note strong { color: #b8d5dc; font-weight: 600; }
+.nova-token-usage { display: block; margin-top: .25rem; color: #7d9aa4; font-family: var(--mono); }
 .nova-message-list { min-height: 0; flex: 1; display: flex; flex-direction: column; gap: .75rem; overflow: auto; padding: .85rem; scrollbar-color: #304550 transparent; scrollbar-width: thin; }
 .nova-message { max-width: 91%; display: flex; align-items: flex-start; gap: .45rem; }
 .nova-message--user { align-self: flex-end; justify-content: flex-end; }

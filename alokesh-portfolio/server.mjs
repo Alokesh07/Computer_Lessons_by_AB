@@ -145,13 +145,17 @@ async function getProviderFailureMessage(providerResponse) {
     providerError = null;
   }
 
-  const providerCode = [providerError?.code, providerError?.type]
-    .find((value) => typeof value === "string")
-    ?.toLowerCase();
+  const providerCodes = [providerError?.code, providerError?.type]
+    .filter((value) => typeof value === "string")
+    .map((value) => value.toLowerCase());
+  const providerMessage = typeof providerError?.message === "string"
+    ? providerError.message.toLowerCase()
+    : "";
+  const providerCode = providerCodes.find((value) => Boolean(value));
 
   if (providerResponse.status === 429) {
-    if (providerCode && /insufficient_quota|billing_hard_limit|usage_limit/.test(providerCode)) {
-      return "OpenAI reports that API quota or a billing/usage limit has been reached. ChatGPT subscriptions do not include API usage. Check API billing and your project or organization usage limits at https://platform.openai.com/settings/organization/billing/overview, then try again.";
+    if (/insufficient_quota|billing_hard_limit|usage_limit|credit_balance_exhausted/.test([...providerCodes, providerMessage].join(" "))) {
+      return "OpenAI API credits are exhausted. ChatGPT subscriptions do not include API usage. Add API credits at https://platform.openai.com/settings/organization/billing/overview, then restart NOVA and try again.";
     }
 
     const retryAfter = Number(providerResponse.headers.get("retry-after"));
@@ -384,6 +388,13 @@ app.post(
       }
 
       const providerResult = await providerResponse.json();
+      const usage = providerResult.usage && typeof providerResult.usage === "object"
+        ? {
+            promptTokens: Number(providerResult.usage.prompt_tokens) || 0,
+            completionTokens: Number(providerResult.usage.completion_tokens) || 0,
+            totalTokens: Number(providerResult.usage.total_tokens) || 0
+          }
+        : null;
       const content = providerResult.choices?.[0]?.message?.content;
       if (typeof content !== "string") {
         response.status(502).json({ error: "The configured AI provider returned no assistant response." });
@@ -417,7 +428,7 @@ app.post(
       }
 
       if (changes.length === 0) {
-        response.json({ reply: proposal.reply, proposalId: null, changes: [] });
+        response.json({ reply: proposal.reply, proposalId: null, changes: [], usage });
         return;
       }
 
@@ -433,6 +444,7 @@ app.post(
       response.json({
         reply: proposal.reply,
         proposalId,
+        usage,
         changes: changes.map(({ path: filePath, original, updated }) => ({
           path: filePath,
           original,

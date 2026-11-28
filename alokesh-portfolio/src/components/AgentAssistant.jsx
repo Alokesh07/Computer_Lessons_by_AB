@@ -59,6 +59,7 @@ export default function AgentAssistant() {
   const [pendingProposal, setPendingProposal] = useState(null);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
+  const [usage, setUsage] = useState(null);
   const messageListRef = useRef(null);
   const promptRef = useRef(null);
 
@@ -110,6 +111,7 @@ export default function AgentAssistant() {
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || "NOVA could not prepare a proposal.");
       setMessages((current) => [...current, { role: "assistant", content: result.reply }]);
+      setUsage(result.usage || null);
       if (result.proposalId && result.changes?.length) {
         setPendingProposal({ id: result.proposalId, changes: result.changes });
       }
@@ -207,7 +209,10 @@ export default function AgentAssistant() {
               <small>OpenAI-compatible APIs and local model servers are supported. Keys stay on the server.</small>
             </div>
           ) : (
-            <div className="nova-provider-note">Prompts and relevant source files go to <strong>{status.endpointHost}</strong>. Review every proposed edit before applying.</div>
+            <div className="nova-provider-note">
+              Prompts and relevant source files go to <strong>{status.endpointHost}</strong>. Review every proposed edit before applying.
+              {usage && <span className="nova-token-usage">TOKENS · prompt {usage.promptTokens} · completion {usage.completionTokens} · total {usage.totalTokens}</span>}
+            </div>
           )}
           <div aria-live="polite" className="nova-message-list" ref={messageListRef}>
             {messages.map((message, index) => (
