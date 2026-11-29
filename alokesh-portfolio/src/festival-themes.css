@@ -190,11 +190,11 @@
 .diwali-dialog-actions { margin-top: .9rem; }
 .diwali-wish-status { min-height: 1rem; display: flex; align-items: center; gap: .4rem; margin: .85rem 0 0; color: #b7aabd; font-size: .52rem; line-height: 1.5; }
 
-@media (max-width: 760px) {
+@media (max-width: 860px) {
   .diwali-webapp-header { min-height: 64px; padding-inline: 1rem; }
   .diwali-webapp-header-actions { gap: .35rem; }
   .diwali-live { font-size: .42rem; }
-  .diwali-icon-button { min-height: 32px; padding: .4rem; }
+  .diwali-icon-button { min-width: 44px; min-height: 44px; padding: .4rem; }
   .diwali-icon-button span { display: none; }
   .diwali-webapp-main { width: min(100% - 2rem, 560px); grid-template-columns: 1fr; gap: .3rem; padding: 1rem 0; }
   .diwali-copy { order: 2; padding: 0 0 .7rem; }
@@ -209,7 +209,7 @@
   .diwali-webapp-main { width: min(100% - 1.4rem, 440px); }
   .diwali-art { width: min(82vw, 300px); }
   .diwali-overline { flex-wrap: wrap; font-size: .48rem; }
-  .diwali-primary-button, .diwali-secondary-button { min-height: 38px; padding: .55rem; font-size: .47rem; }
+  .diwali-primary-button, .diwali-secondary-button { min-height: 44px; padding: .55rem; font-size: .47rem; }
   .diwali-greeting-prompt { align-items: flex-start; flex-direction: column; }
   .diwali-wish-dialog { padding: 1rem; }
   .diwali-dialog-actions > button { flex: 1 1 145px; }
@@ -389,7 +389,7 @@
 .patriotic-footer button { display: inline-flex; align-items: center; gap: .45rem; border: 0; padding: .4rem 0; color: #e1e8ec; background: none; cursor: pointer; font-family: var(--mono); font-size: .49rem; letter-spacing: .08em; }
 .patriotic-footer button:hover { color: var(--patriotic-green); }
 
-@media (max-width: 760px) {
+@media (max-width: 860px) {
   .festival-overlay--holi .festival-main,
   .festival-overlay--eid .festival-main,
   .festival-overlay--chhath .festival-main,
@@ -425,7 +425,7 @@
   .patriotic-header { min-height: 62px; padding-inline: 1rem; }
   .patriotic-header > p { font-size: .4rem; }
   .patriotic-header > p i { width: 10px; }
-  .patriotic-header > button { padding: .48rem; }
+  .patriotic-header > button { min-width: 44px; min-height: 44px; padding: .48rem; }
   .patriotic-header > button span { display: none; }
   .patriotic-main { width: min(100% - 2rem, 560px); grid-template-columns: 1fr; gap: .3rem; padding: 1rem 0; }
   .patriotic-art { order: 1; width: min(100%, 325px); justify-self: center; }
@@ -546,7 +546,7 @@
 .observance-core { fill: rgba(215, 206, 184, .2); stroke: #d8cbb2; stroke-width: 1.5; }
 .observance-footer { min-height: 46px; display: flex; align-items: center; justify-content: space-between; gap: 1rem; border-top: 1px solid rgba(232, 236, 241, .1); padding: .55rem 4.5vw; color: #89909b; font-size: .46rem; letter-spacing: .08em; }
 .observance-footer button { display: inline-flex; align-items: center; gap: .4rem; border: 0; padding: .4rem 0; color: #d9dce1; background: none; cursor: pointer; font-family: var(--mono); font-size: .49rem; letter-spacing: .08em; }
-@media (max-width: 760px) {
+@media (max-width: 860px) {
   .festival-overlay--regional .festival-main,
   .festival-overlay--holika .festival-main,
   .festival-overlay--rama .festival-main,
@@ -579,6 +579,25 @@
   .observance-footer > span { max-width: 50%; line-height: 1.5; }
   .observance-footer button { font-size: .42rem; }
 }
+
+@media (max-width: 860px) {
+  .festival-topbar,
+  .diwali-webapp-header,
+  .patriotic-header,
+  .observance-header {
+    padding-left: max(1rem, env(safe-area-inset-left));
+    padding-right: max(1rem, env(safe-area-inset-right));
+  }
+  .festival-footer,
+  .diwali-webapp-footer,
+  .patriotic-footer,
+  .observance-footer {
+    padding-bottom: max(.55rem, env(safe-area-inset-bottom));
+  }
+  .festival-close { min-width: 44px; min-height: 44px; }
+  .festival-cta, .festival-control { min-height: 44px; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .observance-overlay { animation: none; }
 }
