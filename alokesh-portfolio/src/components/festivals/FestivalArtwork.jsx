@@ -39,8 +39,8 @@ const earlyFestivalThemes = new Set([
 ]);
 
 function FestivalSymbol({ theme }) {
-  const Symbol = earlyFestivalThemes.has(theme) ? FestivalSymbolEarly : FestivalSymbolLate;
-  return <Symbol theme={theme} />;
+  const FestivalMark = earlyFestivalThemes.has(theme) ? FestivalSymbolEarly : FestivalSymbolLate;
+  return <FestivalMark theme={theme} />;
 }
 
 function FestivalSymbolEarly({ theme }) {

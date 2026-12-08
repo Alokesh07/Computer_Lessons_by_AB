@@ -243,6 +243,8 @@
 .difficulty-start { min-height: 46px; display: inline-flex; align-items: center; gap: .8rem; margin-top: 1.4rem; border: 1px solid var(--leisure-accent); border-radius: 3px; padding: .8rem 1rem; color: #0b1008; background: var(--leisure-accent); font-family: var(--mono); font-size: .61rem; letter-spacing: .08em; cursor: pointer; }
 .difficulty-start:disabled { border-color: var(--leisure-line); color: var(--leisure-faint); background: var(--leisure-panel); cursor: not-allowed; }
 .difficulty-note { margin: 1rem 0 0; color: var(--leisure-faint); font-family: var(--mono); font-size: .52rem; letter-spacing: .08em; }
+.pool-training-error { margin: .65rem 0 0; color: #ffcf99; font-size: .68rem; line-height: 1.5; }
+.pool-training-error--match { max-width: 700px; margin: .35rem auto; padding: 0 1rem; text-align: center; }
 .pool-group-badge { display: inline-flex; align-items: center; gap: .35rem; width: fit-content; }
 .pool-group-badge--solids::before,
 .pool-group-badge--stripes::before { width: 13px; height: 13px; flex: 0 0 auto; border: 1px solid rgba(255,255,255,.6); border-radius: 50%; background: linear-gradient(145deg, #fff8c4, #c99e27 68%, #755b15); content: ""; }

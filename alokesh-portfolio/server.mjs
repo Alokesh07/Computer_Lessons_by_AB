@@ -8,6 +8,8 @@ import {
   requestAgentProposal
 } from "./agentProposalService.js";
 import { getIndianFestivals } from "./calendarService.js";
+import { answerFromPortfolioKnowledge } from "./src/data/novaKnowledge.js";
+import { createPoolMatchMemory, PoolMatchValidationError } from "./poolMatchMemory.js";
 import { randomUUID } from "node:crypto";
 import { createServer as createHttpServer } from "node:http";
 import { networkInterfaces } from "node:os";
@@ -28,6 +30,7 @@ const port = Number(process.env.PORT) || 4173;
 const proposalLifetimeMs = 10 * 60 * 1000;
 const pendingAgentProposals = new Map();
 const agentRateLimits = new Map();
+const poolMatchMemory = createPoolMatchMemory(root);
 const loopbackAddresses = new Set(
   Object.values(networkInterfaces())
     .flat()
@@ -130,13 +133,68 @@ app.get("/api/agent/status", (_request, response) => {
   const config = getAgentConfiguration();
   response.set("Cache-Control", "no-store");
   response.json({
-    enabled: process.env.NODE_ENV !== "production",
-    configured: config.configured,
+    enabled: true,
+    configured: process.env.NODE_ENV !== "production" && config.configured,
     model: config.model,
     endpointHost: config.endpointHost,
     error: config.error
   });
 });
+
+app.post(
+  "/api/agent/ask",
+  express.json({ limit: "8kb" }),
+  requireLocalAgentRequest,
+  checkAgentRateLimit,
+  async (request, response) => {
+    const prompt = typeof request.body?.prompt === "string" ? request.body.prompt.trim() : "";
+    if (!prompt || prompt.length > 1000) {
+      response.status(400).json({ error: "Ask a question between 1 and 1,000 characters." });
+      return;
+    }
+
+    try {
+      const answer = await answerFromPortfolioKnowledge(prompt);
+      response.set("Cache-Control", "no-store");
+      response.json(answer);
+    } catch (error) {
+      console.error("NOVA local knowledge query failed:", error);
+      const message = error instanceof Error ? error.message : "Unknown retrieval error.";
+      response.status(500).json({ error: `NOVA could not search local knowledge: ${message}` });
+    }
+  }
+);
+
+app.get("/api/pool/training", async (_request, response) => {
+  try {
+    response.set("Cache-Control", "no-store");
+    response.json(await poolMatchMemory.getTrainingProfile());
+  } catch (error) {
+    console.error("Pool training profile could not be loaded:", error);
+    response.status(500).json({ error: "Could not load local pool training data." });
+  }
+});
+
+app.post(
+  "/api/pool/matches",
+  express.json({ limit: "256kb" }),
+  requireLocalAgentRequest,
+  checkAgentRateLimit,
+  async (request, response) => {
+    try {
+      const training = await poolMatchMemory.recordMatch(request.body);
+      response.status(201).json({ saved: true, training });
+    } catch (error) {
+      const invalidRecord = error instanceof PoolMatchValidationError;
+      if (!invalidRecord) console.error("Pool match recording could not be saved:", error);
+      response.status(invalidRecord ? 400 : 500).json({
+        error: invalidRecord
+          ? error.message
+          : "Could not save this match to local training history."
+      });
+    }
+  }
+);
 
 app.post(
   "/api/agent/propose",

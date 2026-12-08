@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ArrowLeft, X } from "lucide-react";
 
-export function DifficultySetup({ difficulties, onBack, onStart }) {
+export function DifficultySetup({ difficulties, onBack, onStart, trainingLoading, trainingError }) {
   const [selected, setSelected] = useState(null);
   return (
     <main className="pool-screen pool-setup">
@@ -29,10 +29,11 @@ export function DifficultySetup({ difficulties, onBack, onStart }) {
             </button>
           ))}
         </div>
-        <button className="difficulty-start" disabled={!selected} onClick={() => onStart(selected)} type="button">
+        <button className="difficulty-start" disabled={!selected || trainingLoading} onClick={() => onStart(selected)} type="button">
           START MATCH <span aria-hidden="true">↗</span>
         </button>
-        <p className="difficulty-note">LOCAL MATCH · NO SCORES OR MATCH DATA ARE SAVED</p>
+        <p className="difficulty-note">LOCAL MATCH · COMPLETED SHOTS TRAIN NOVA ON THIS DEVICE</p>
+        {trainingError && <p className="pool-training-error" role="status">{trainingError}</p>}
       </section>
       <footer className="leisure-footer"><span>8-BALL POOL</span><span>SELECT A LEVEL TO CONTINUE</span></footer>
     </main>

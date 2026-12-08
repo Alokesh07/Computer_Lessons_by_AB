@@ -19,7 +19,7 @@ import {
   X,
   Zap
 } from "lucide-react";
-import { focusAreas, profile } from "../data/profile.js";
+import { focusAreas, profile } from "../../data/profile.js";
 import ProjectDialog from "./ProjectDialog.jsx";
 
 const navigation = [

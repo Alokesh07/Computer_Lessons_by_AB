@@ -1,16 +1,20 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import Matter from "matter-js";
 import { DifficultySetup } from "./PoolDialogs.jsx";
-import { DIFFICULTIES, POCKETS, createBall, createRack, createTable, findAiCuePlacement, planAiShot, recordShotReplay, remainingFor, snapshotBalls } from "./poolGame.js";
-import { drawPoolTable } from "./PoolTableRenderer.js";
+import { DIFFICULTIES, POCKETS, findAiCuePlacement, planAiShot, recordShotReplay, remainingFor, snapshotBalls } from "./poolGame.js";
+import { createShotTrainingRecord, getAdaptiveAiDifficulty, getRecommendedAiPower } from "./poolLearning.js";
 import usePoolInput from "./usePoolInput.js";
+import usePoolEngine from "./usePoolEngine.js";
 import PoolMatchView from "./PoolMatchView.jsx";
 import usePoolNotices from "./usePoolNotices.js";
+import usePoolTraining from "./usePoolTraining.js";
 import { assignGroupsAfterPocket, getAiComment, getEightBallResult, getFoulReason, getTurnMessage, updateTurnAfterShot } from "./poolRules.js";
 
-const { Body, Engine, Events, World } = Matter;
+const { Body } = Matter;
 
-function EightBallPoolMatch({ onBack, onRestart, onPlayAgain, onDashboard, difficulty }) {
+function EightBallPoolMatch({
+  onBack, onRestart, onPlayAgain, onDashboard, difficulty, training, trainingError, onMatchComplete
+}) {
   const canvasRef = useRef(null);
   const matchRef = useRef(null);
   const animationRef = useRef(0);
@@ -50,7 +54,7 @@ function EightBallPoolMatch({ onBack, onRestart, onPlayAgain, onDashboard, diffi
     setUi((current) => ({ ...current, ...patch }));
   }, []);
 
-  const performShot = useCallback((angle, strength, spin) => {
+  const performShot = useCallback((angle, strength, spin, plan = null) => {
     const match = matchRef.current;
     if (!match || match.shotActive || match.winner) return;
     const cue = match.balls.find((ball) => ball.number === 0);
@@ -66,6 +70,12 @@ function EightBallPoolMatch({ onBack, onRestart, onPlayAgain, onDashboard, diffi
       pocketed: [],
       scratch: false,
       railContact: false,
+      angle: adjustedAngle,
+      power: strength,
+      spin: { ...spin },
+      cueStart: { ...cue.body.position },
+      distance: plan?.distance || 0,
+      pocketDistance: plan?.pocketDistance || 0,
       frames: [snapshotBalls(match.balls)],
       frameCount: 0,
       startingGroupCount: remainingFor(match, match.groups[match.turn])
@@ -100,30 +110,45 @@ function EightBallPoolMatch({ onBack, onRestart, onPlayAgain, onDashboard, diffi
       }
     }
 
-    const plan = planAiShot(current, difficulty);
+    const tunedDifficulty = getAdaptiveAiDifficulty(difficulty, training);
+    const plan = planAiShot(current, tunedDifficulty);
     if (!plan) {
       current.turn = 0;
       publish({ turn: 0, message: "Your turn." });
       return;
     }
     const strength = Math.max(.22, Math.min(.95,
-      .34 + plan.distance / 1900 + plan.pocketDistance / 3500 +
-      (Math.random() - .5) * difficulty.powerVariation));
+      getRecommendedAiPower(plan, training) +
+      (Math.random() - .5) * tunedDifficulty.powerVariation));
     const spin = {
       x: (Math.random() * 2 - 1) * difficulty.spin * .75,
       y: Math.max(-1, Math.min(1, difficulty.spin * (.22 + Math.random() * .38)))
     };
     aiSpinRef.current = spin;
     setAiSpin(spin);
-    const angle = plan.angle + (Math.random() - .5) * difficulty.accuracy;
+    const angle = plan.angle + (Math.random() - .5) * tunedDifficulty.accuracy;
     publish({ ballInHand: false });
-    performShot(angle, strength, spin);
-  }, [difficulty, performShot, publish]);
+    performShot(angle, strength, spin, plan);
+  }, [difficulty, performShot, publish, training]);
 
   const scheduleAiTurn = useCallback(() => {
     window.clearTimeout(aiTimerRef.current);
     aiTimerRef.current = window.setTimeout(takeAiTurn, 1000);
   }, [takeAiTurn]);
+
+  const saveCompletedMatch = useCallback((match, winner) => {
+    if (match.trainingSubmitted) return;
+    match.trainingSubmitted = true;
+    const winnerName = winner === 0 ? "player" : "nova";
+    onMatchComplete({
+      matchId: match.id,
+      difficulty: difficulty.id,
+      winner: winnerName,
+      shots: match.trainingShots
+    }).catch((error) => {
+      console.error("Could not save completed pool match for local learning:", error);
+    });
+  }, [difficulty.id, onMatchComplete]);
 
   const resolveShot = useCallback(() => {
     const match = matchRef.current;
@@ -135,11 +160,13 @@ function EightBallPoolMatch({ onBack, onRestart, onPlayAgain, onDashboard, diffi
     const foulReason = getFoulReason(shot, ownGroup);
     const foul = Boolean(foulReason);
     match.pocketed.push(...shot.pocketed);
+    match.trainingShots.push(createShotTrainingRecord(shot, player, foulReason));
     recordShotReplay(match, shot);
 
     if (eightPocketed) {
       const result = getEightBallResult(player, ownGroup, shot, foul);
       match.winner = result.winner;
+      saveCompletedMatch(match, result.winner);
       match.shotActive = false;
       match.ballInHand = false;
       match.pausedForNotice = true;
@@ -189,7 +216,7 @@ function EightBallPoolMatch({ onBack, onRestart, onPlayAgain, onDashboard, diffi
       }));
     }
     if (match.turn === 1 && !match.winner && !foul) scheduleAiTurn();
-  }, [publish, scheduleAiTurn]);
+  }, [publish, saveCompletedMatch, scheduleAiTurn]);
 
   const {
     startReplay,
@@ -203,137 +230,10 @@ function EightBallPoolMatch({ onBack, onRestart, onPlayAgain, onDashboard, diffi
     matchRef, notice, onBack, onPlayAgain, onRestart, replayRef, scheduleAiTurn, setNotice, setReplayActive
   });
 
-  useEffect(() => {
-    const engine = Engine.create({ enableSleeping: false });
-    engine.gravity.x = 0;
-    engine.gravity.y = 0;
-    engine.positionIterations = 8;
-    engine.velocityIterations = 6;
-    createTable(engine);
-    const match = {
-      engine,
-      balls: createRack(engine),
-      turn: 0,
-      groups: [null, null],
-      pocketed: [],
-      fullReplayFrames: [],
-      shot: null,
-      shotActive: false,
-      ballInHand: false,
-      winner: null,
-      pausedForNotice: false,
-      hasStarted: false
-    };
-    matchRef.current = match;
-
-    Events.on(engine, "collisionStart", ({ pairs }) => {
-      if (!match.shotActive || !match.shot) return;
-      for (const { bodyA, bodyB } of pairs) {
-        const ballA = match.balls.find((ball) => ball.body === bodyA);
-        const ballB = match.balls.find((ball) => ball.body === bodyB);
-        if (ballA && ballB) {
-          const cue = ballA.number === 0 ? ballA : ballB.number === 0 ? ballB : null;
-          const object = cue === ballA ? ballB : cue === ballB ? ballA : null;
-          if (cue && object && match.shot.firstHit === null) {
-            match.shot.firstHit = object.number;
-            const spin = cue.body.plugin.poolSpin || 0;
-            const topSpin = cue.body.plugin.poolTopSpin || 0;
-            if (spin || topSpin) {
-              const vx = cue.body.velocity.x;
-              const vy = cue.body.velocity.y;
-              Body.setVelocity(cue.body, {
-                x: vx - Math.sin(aimRef.current) * spin * 1.2 + Math.cos(aimRef.current) * topSpin * 1.1,
-                y: vy + Math.cos(aimRef.current) * spin * 1.2 + Math.sin(aimRef.current) * topSpin * 1.1
-              });
-              cue.body.plugin.poolSpin = 0;
-              cue.body.plugin.poolTopSpin = 0;
-            }
-          }
-        } else if ((ballA && bodyB.label === "rail") || (ballB && bodyA.label === "rail")) {
-          const ball = ballA || ballB;
-          if (ball && match.shot.firstHit !== null) match.shot.railContact = true;
-          if (ball && ball.number === 0 && ball.body.plugin.poolSpin) {
-            const spin = ball.body.plugin.poolSpin;
-            Body.setVelocity(ball.body, {
-              x: ball.body.velocity.x + Math.sin(aimRef.current) * spin * 0.55,
-              y: ball.body.velocity.y - Math.cos(aimRef.current) * spin * 0.55
-            });
-          }
-        }
-      }
-    });
-
-    const canvas = canvasRef.current;
-    const context = canvas?.getContext("2d");
-    let lastFrame = 0;
-    const frame = (timestamp) => {
-      if (timestamp - lastFrame >= 1000 / 60) {
-        lastFrame = timestamp;
-        Engine.update(engine, 1000 / 60);
-        if (match.shotActive && match.shot) {
-          match.shot.frameCount += 1;
-          if (match.shot.frameCount % 2 === 0 && match.shot.frames.length < 720) {
-            match.shot.frames.push(snapshotBalls(match.balls));
-          }
-          const pocketed = match.balls.filter((ball) => ball.number !== 0 && !match.shot.pocketed.includes(ball.number) &&
-            POCKETS.some((pocket) => Math.hypot(ball.body.position.x - pocket.x, ball.body.position.y - pocket.y) < 22));
-          for (const ball of pocketed) {
-            match.shot.pocketed.push(ball.number);
-            match.balls = match.balls.filter((item) => item !== ball);
-            World.remove(engine.world, ball.body);
-          }
-          const cue = match.balls.find((ball) => ball.number === 0);
-          if (cue && POCKETS.some((pocket) => Math.hypot(cue.body.position.x - pocket.x, cue.body.position.y - pocket.y) < 22)) {
-            match.shot.scratch = true;
-            match.balls = match.balls.filter((ball) => ball !== cue);
-            World.remove(engine.world, cue.body);
-          }
-          const moving = match.balls.some((ball) => Math.abs(ball.body.velocity.x) > 0.13 || Math.abs(ball.body.velocity.y) > 0.13);
-          if (!moving) {
-            if (match.shot.scratch) {
-              const cueBall = createBall(0, 260, 260);
-              match.balls.push(cueBall);
-              World.add(engine.world, cueBall.body);
-            }
-            matchRef.current = match;
-            resolveShot();
-          }
-        }
-        let replayFrame = null;
-        const replay = replayRef.current;
-        if (replay) {
-          replayFrame = replay.frames[replay.index];
-          replay.ticks += 1;
-          if (replay.ticks % 2 === 0) replay.index += 1;
-          if (replay.index >= replay.frames.length) {
-            replayRef.current = null;
-            setReplayActive(false);
-            setNotice((current) => current ? { ...current, replaying: false, replayFrames: null } : null);
-          }
-        }
-        if (context) drawPoolTable(context, match, {
-          aimAngle: aimRef.current,
-          power: chargeRef.current?.power ?? powerRef.current,
-          ballInHand: match.ballInHand,
-          replayFrame,
-          spin: match.turn === 1 ? aiSpinRef.current : spinRef.current,
-          handPreview: draggingCueRef.current ? pointerRef.current : null,
-          placementValid,
-          charging: Boolean(chargeRef.current)
-        });
-      }
-      animationRef.current = requestAnimationFrame(frame);
-    };
-    animationRef.current = requestAnimationFrame(frame);
-
-    return () => {
-      cancelAnimationFrame(animationRef.current);
-      window.clearTimeout(aiTimerRef.current);
-      Events.off(engine, "collisionStart");
-      Engine.clear(engine);
-      matchRef.current = null;
-    };
-  }, [resolveShot]);
+  usePoolEngine({
+    canvasRef, matchRef, animationRef, pointerRef, aimRef, powerRef, spinRef, aiSpinRef,
+    chargeRef, replayRef, aiTimerRef, draggingCueRef, placementValid, setNotice, setReplayActive, resolveShot
+  });
 
   const {
     handlePointerMove,
@@ -372,6 +272,7 @@ function EightBallPoolMatch({ onBack, onRestart, onPlayAgain, onDashboard, diffi
     handleSpinPointerMove={handleSpinPointerMove}
     handleSpinPointerUp={handleSpinPointerUp}
     handPosition={handPosition}
+    trainingError={trainingError}
     leaveGame={leaveGame}
     matchRef={matchRef}
     notice={notice}
@@ -392,8 +293,17 @@ function EightBallPoolMatch({ onBack, onRestart, onPlayAgain, onDashboard, diffi
 export default function EightBallPool({ onBack, onDashboard }) {
   const [difficultyId, setDifficultyId] = useState(null);
   const [matchNumber, setMatchNumber] = useState(0);
+  const { training, trainingError, trainingLoading, recordCompletedMatch } = usePoolTraining();
   if (!difficultyId) {
-    return <DifficultySetup difficulties={DIFFICULTIES} onBack={onBack} onStart={setDifficultyId} />;
+    return (
+      <DifficultySetup
+        difficulties={DIFFICULTIES}
+        onBack={onBack}
+        onStart={setDifficultyId}
+        trainingError={trainingError}
+        trainingLoading={trainingLoading}
+      />
+    );
   }
   const difficulty = DIFFICULTIES.find((level) => level.id === difficultyId);
   return (
@@ -402,8 +312,11 @@ export default function EightBallPool({ onBack, onDashboard }) {
       key={`${difficultyId}-${matchNumber}`}
       onBack={onBack}
       onDashboard={onDashboard}
+      onMatchComplete={recordCompletedMatch}
       onPlayAgain={() => setMatchNumber((current) => current + 1)}
       onRestart={() => setDifficultyId(null)}
+      training={training}
+      trainingError={trainingError}
     />
   );
 }

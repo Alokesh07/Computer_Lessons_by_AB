@@ -34,6 +34,7 @@ export default function PoolMatchView({
   spinX,
   spinY,
   startReplay,
+  trainingError,
   ui
 }) {
   return (
@@ -99,7 +100,11 @@ export default function PoolMatchView({
           </div>
         </section>
       </div>
-      <footer className="leisure-footer"><span>NO MATCH DATA IS SAVED</span><span>GAME IN PROGRESS? LEAVING WILL LOSE YOUR MATCH</span></footer>
+      <footer className="leisure-footer">
+        <span>COMPLETED MATCH TRAINING STAYS ON THIS DEVICE</span>
+        <span>GAME IN PROGRESS? LEAVING WILL LOSE YOUR MATCH</span>
+      </footer>
+      {trainingError && <p className="pool-training-error pool-training-error--match" role="status">{trainingError}</p>}
       <PoolNotice
         notice={notice}
         onDashboard={onDashboard}

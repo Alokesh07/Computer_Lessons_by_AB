@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useState } from "react";
-import AgentAssistant from "./components/AgentAssistant.jsx";
-import AmbientCanvas from "./components/AmbientCanvas.jsx";
-import DiwaliWebapp from "./components/DiwaliWebapp.jsx";
-import EightBallPool from "./components/EightBallPool.jsx";
-import FestivalOverlay, { getFestivalTheme } from "./components/FestivalOverlay.jsx";
-import LeisureLobby from "./components/LeisureLobby.jsx";
-import ObservanceOverlay from "./components/ObservanceOverlay.jsx";
-import PatrioticOverlay from "./components/PatrioticOverlay.jsx";
-import Portfolio from "./components/Portfolio.jsx";
+import AgentAssistant from "./components/assistant/AgentAssistant.jsx";
+import AmbientCanvas from "./components/shared/AmbientCanvas.jsx";
+import LeisureLobby from "./components/shared/LeisureLobby.jsx";
+import DiwaliWebapp from "./components/festivals/DiwaliWebapp.jsx";
+import FestivalOverlay, { getFestivalTheme } from "./components/festivals/FestivalOverlay.jsx";
+import ObservanceOverlay from "./components/festivals/ObservanceOverlay.jsx";
+import PatrioticOverlay from "./components/festivals/PatrioticOverlay.jsx";
+import EightBallPool from "./components/pool/EightBallPool.jsx";
+import Portfolio from "./components/portfolio/Portfolio.jsx";
 import { useIndianFestivals } from "./hooks/useIndianFestivals.js";
 import { useReveal } from "./hooks/useReveal.js";
 
@@ -117,7 +117,7 @@ export default function App() {
       )}
       {screen === "lobby" && <LeisureLobby onBack={() => setScreen("welcome")} onPlay={() => setScreen("pool")} />}
       {screen === "pool" && <EightBallPool onBack={() => setScreen("lobby")} onDashboard={() => setScreen("welcome")} />}
-      {screen === "portfolio" && <AgentAssistant />}
+      {(screen === "portfolio" || screen === "lobby") && <AgentAssistant />}
     </>
   );
 }
