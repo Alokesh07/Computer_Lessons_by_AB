@@ -116,7 +116,7 @@ export default function App() {
         </>
       )}
       {screen === "lobby" && <LeisureLobby onBack={() => setScreen("welcome")} onPlay={() => setScreen("pool")} />}
-      {screen === "pool" && <EightBallPool onBack={() => setScreen("lobby")} />}
+      {screen === "pool" && <EightBallPool onBack={() => setScreen("lobby")} onDashboard={() => setScreen("welcome")} />}
       {screen === "portfolio" && <AgentAssistant />}
     </>
   );

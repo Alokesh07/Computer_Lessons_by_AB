@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { ArrowDownRight, Check, Copy, Moon, Pause, Play, Sparkles, Volume2, VolumeX, X } from "lucide-react";
-import { CelebrationCanvas, Diya } from "./FestivalOverlay.jsx";
+import { CelebrationCanvas, Diya } from "./FestivalEffects.jsx";
 
 const palettes = ["festive", "cyber", "gold"];
 const blessings = [
