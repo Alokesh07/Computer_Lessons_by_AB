@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import {
   ArrowDown,
   ArrowDownRight,
@@ -10,7 +10,7 @@ import {
   Database,
   GraduationCap,
   Layers3,
-  LinkedinIcon,
+  Link2,
   Mail,
   MapPin,
   Menu,
@@ -19,7 +19,8 @@ import {
   X,
   Zap
 } from "lucide-react";
-import { focusAreas, profile } from "../data/profile.js";
+import { focusAreas, profile } from "../../data/profile.js";
+import ProjectDialog from "./ProjectDialog.jsx";
 
 const navigation = [
   ["Work", "#work"],
@@ -97,7 +98,7 @@ function Hero({ nextFestival, festivalStatus, onOpenFestival }) {
     <section className="hero-section page-width" id="home">
       <div className="hero-copy">
         <div className="availability-pill" data-reveal>
-          <span className="availability-led" />
+          <span className="availability-led" />{" "}
           SOFTWARE ENGINEER <span className="pill-divider">/</span> KOLKATA, IN
         </div>
         <p className="hero-pretitle" data-reveal>HELLO, I&apos;M ALOKESH</p>
@@ -111,7 +112,7 @@ function Hero({ nextFestival, festivalStatus, onOpenFestival }) {
           <a className="button button-quiet" href="#contact"><span className="button-play">↗</span> LET&apos;S CONNECT</a>
         </div>
         <div className="hero-socials" data-reveal>
-          <a aria-label="LinkedIn profile" href={profile.linkedIn} rel="noreferrer" target="_blank"><LinkedinIcon size={16} /></a>
+          <a aria-label="LinkedIn profile" href={profile.linkedIn} rel="noreferrer" target="_blank"><Link2 size={16} /></a>
           <a aria-label="Email Alokesh" href={`mailto:${profile.email}`}><Mail size={16} /></a>
           <span className="social-line" />
           <span>OPEN TO BUILDING WHAT&apos;S NEXT</span>
@@ -364,7 +365,7 @@ function Contact() {
           <h2>Have a good<br /><span>problem?</span></h2>
           <p>I&apos;m always up for building useful things with thoughtful people. Tell me what you&apos;re working on.</p>
           <a className="email-link" href={`mailto:${profile.email}`}>{profile.email}<ArrowUpRight size={16} /></a>
-          <a className="linkedin-link" href={profile.linkedIn} rel="noreferrer" target="_blank"><LinkedinIcon size={15} /> CONNECT ON LINKEDIN</a>
+          <a className="linkedin-link" href={profile.linkedIn} rel="noreferrer" target="_blank"><Link2 size={15} /> CONNECT ON LINKEDIN</a>
         </div>
         <form className="contact-form" data-reveal onSubmit={handleSubmit}>
           <div className="contact-form-top"><span>NEW MESSAGE</span><span><span className="availability-led" />{" "}END-TO-END ENCRYPTED? NO. JUST HUMAN.</span></div>
@@ -395,51 +396,6 @@ function Footer() {
       <a href="#home">BACK TO TOP <ChevronDown className="back-top-icon" size={14} /></a>
       <span>© {new Date().getFullYear()} ALOKESH BHATTACHARYA</span>
     </footer>
-  );
-}
-
-function ProjectDialog({ project, onClose }) {
-  const dialogRef = useRef(null);
-
-  useEffect(() => {
-    if (!project) return undefined;
-    const dialog = dialogRef.current;
-    if (!dialog) return undefined;
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    if (!dialog.open) dialog.showModal();
-    return () => {
-      if (dialog.open) dialog.close();
-      document.body.style.overflow = previousOverflow;
-    };
-  }, [project]);
-
-  if (!project) return null;
-
-  return (
-    <dialog
-      aria-labelledby="project-dialog-title"
-      className="project-dialog-backdrop"
-      onCancel={(cancelEvent) => {
-        cancelEvent.preventDefault();
-        onClose();
-      }}
-      onClick={(clickEvent) => {
-        if (clickEvent.target === clickEvent.currentTarget) onClose();
-      }}
-      ref={dialogRef}
-    >
-      <section
-        className="project-dialog"
-      >
-        <button aria-label="Close project details" autoFocus className="dialog-close" onClick={onClose} type="button"><X size={19} /></button>
-        <p className="eyebrow">CASE STUDY / {project.number}</p>
-        <h2 id="project-dialog-title">{project.title}</h2>
-        <p>{project.detail}</p>
-        <div className="tag-list">{project.stack.map((item) => <span key={item}>{item}</span>)}</div>
-        <a className="button button-primary" href="#contact" onClick={onClose}>DISCUSS A SIMILAR BUILD <ArrowUpRight size={15} /></a>
-      </section>
-    </dialog>
   );
 }
 

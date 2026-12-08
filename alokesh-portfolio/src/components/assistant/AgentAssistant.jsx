@@ -3,7 +3,7 @@ import { ArrowDown, Check, ChevronDown, Code2, LoaderCircle, Send, ShieldCheck, 
 
 const welcomeMessage = {
   role: "assistant",
-  content: "Hi, I’m NOVA. Describe a design or functionality change and I’ll prepare a reviewable proposal. Nothing changes until you approve it."
+  content: "Hi, I’m NOVA. Ask me about Alokesh, his projects, or this pool game using local profile and GitHub facts. Switch to Code proposals when you want a reviewable edit."
 };
 
 function createDiffPreview(original, updated) {
@@ -53,9 +53,8 @@ function AssistantMark() {
 
 function getStatusLabel(status) {
   if (status.loading) return "CONNECTING";
-  if (!status.enabled) return "LOCAL DEV SERVER REQUIRED";
-  if (!status.configured) return "SETUP NEEDED";
-  return status.model ? `READY · ${status.model}` : "READY";
+  if (!status.enabled) return "LOCAL SERVER REQUIRED";
+  return "LOCAL KNOWLEDGE READY";
 }
 
 function getDiffLineMarker(kind) {
@@ -65,23 +64,21 @@ function getDiffLineMarker(kind) {
   return "…";
 }
 
-function ProviderSetup({ status }) {
-  if (status.configured && status.enabled) {
+function ProviderSetup({ status, mode }) {
+  if (mode === "ask" && status.enabled) {
     return (
       <div className="nova-provider-note">
-        Prompts and relevant source files go to <strong>{status.endpointHost}</strong>. Review every proposed edit before applying.
+        Answers use local portfolio facts and public GitHub metadata without paid AI calls. LinkedIn blocks automated profile reads, so its facts are limited to the existing portfolio snapshot.
       </div>
     );
   }
 
-  const heading = status.enabled ? "Connect your AI" : "Run the local dev server";
-  const description = status.error || "NOVA's source editing runs only in local development.";
   return (
     <div className="nova-setup-notice">
-      <strong>{heading}</strong>
-      <p>{description}</p>
-      <p>Set <code>NOVA_API_KEY</code> and <code>NOVA_MODEL</code> in the server environment, then restart <code>npm run dev</code>.</p>
-      <small>OpenAI-compatible APIs and local model servers are supported. Keys stay on the server.</small>
+      <strong>{status.enabled && status.configured ? "Hosted code proposals enabled" : "Code proposals need an optional provider"}</strong>
+      <p>Factual profile questions stay local. Generating code edits still needs the configured OpenAI-compatible provider and may incur provider charges.</p>
+      {!status.configured && <small>Set <code>NOVA_API_KEY</code> and <code>NOVA_MODEL</code> in the server environment to enable reviewable code proposals.</small>}
+      {status.configured && <small>Code-change prompts and relevant source files go to <strong>{status.endpointHost}</strong>. Review every proposal before applying it.</small>}
     </div>
   );
 }
@@ -130,7 +127,18 @@ function ConversationMessages({ messages, busy, pendingProposal, notice, onAppro
       {messages.map((message, index) => (
         <article className={`nova-message nova-message--${message.role}`} key={`${message.role}-${index}`}>
           {message.role === "assistant" && <span className="nova-message-mark"><AssistantMark /></span>}
-          <p>{message.content}</p>
+          <div className="nova-message-content">
+            <p>{message.content}</p>
+            {message.sources?.length > 0 && (
+              <nav aria-label="Answer sources" className="nova-message-sources">
+                {message.sources.map((source) => (
+                  source.url
+                    ? <a href={source.url} key={`${source.source}-${source.url}`} rel="noreferrer" target="_blank">{source.source}: {source.label}</a>
+                    : <span key={`${source.source}-${source.label}`}>{source.source}: {source.label}</span>
+                ))}
+              </nav>
+            )}
+          </div>
         </article>
       ))}
       {busy && (
@@ -153,6 +161,8 @@ function AssistantPanel({
   busy,
   notice,
   usage,
+  mode,
+  onModeChange,
   canPrompt,
   messageListRef,
   promptRef,
@@ -168,17 +178,26 @@ function AssistantPanel({
       <header className="nova-panel-header">
         <div className="nova-panel-brand">
           <span className="nova-panel-mark"><AssistantMark /></span>
-          <span><strong>NOVA</strong><small>PORTFOLIO AGENT</small></span>
+          <span><strong>NOVA</strong><small>PORTFOLIO + POOL GUIDE</small></span>
         </div>
         <button aria-label="Minimize NOVA" className="nova-minimize" onClick={onMinimize} type="button"><ChevronDown size={18} /></button>
       </header>
-      <div className={`nova-status${status.configured && status.enabled ? " nova-status--ready" : ""}`}>
+      <div className={`nova-status${status.enabled ? " nova-status--ready" : ""}`}>
         <span className="nova-status-light" />
         <span>{getStatusLabel(status)}</span>
-        {status.configured && status.enabled && <span className="nova-local-tag"><ShieldCheck size={12} /> LOCAL</span>}
+        {status.enabled && <span className="nova-local-tag"><ShieldCheck size={12} /> OFFLINE Q&A</span>}
       </div>
-      <ProviderSetup status={status} />
-      {usage && status.configured && status.enabled && (
+      <div aria-label="NOVA mode" className="nova-mode-switch" role="group">
+        <button aria-pressed={mode === "ask"} onClick={() => onModeChange("ask")} type="button">ASK / LOCAL</button>
+        <button
+          aria-pressed={mode === "code"}
+          disabled={!status.configured}
+          onClick={() => onModeChange("code")}
+          type="button"
+        >CODE / PROVIDER</button>
+      </div>
+      <ProviderSetup mode={mode} status={status} />
+      {usage && mode === "code" && status.configured && status.enabled && (
         <p className="nova-token-usage">TOKENS · prompt {usage.promptTokens} · completion {usage.completionTokens} · total {usage.totalTokens}</p>
       )}
       <ConversationMessages
@@ -191,20 +210,22 @@ function AssistantPanel({
         pendingProposal={pendingProposal}
       />
       <form className="nova-prompt-form" onSubmit={onSend}>
-        <label className="sr-only" htmlFor="nova-prompt">Tell NOVA what to change</label>
+        <label className="sr-only" htmlFor="nova-prompt">
+          {mode === "ask" ? "Ask NOVA about Alokesh or the game" : "Tell NOVA what code to change"}
+        </label>
         <textarea
           disabled={!canPrompt}
           id="nova-prompt"
           maxLength={4000}
           onChange={onDraftChange}
           onKeyDown={onPromptKeyDown}
-          placeholder={pendingProposal ? "Approve or discard the current proposal first…" : "Describe a design or feature change…"}
+          placeholder={pendingProposal ? "Approve or discard the current proposal first…" : mode === "ask" ? "Ask about skills, experience, projects, GitHub, or pool rules…" : "Describe the code change to propose…"}
           ref={promptRef}
           rows={2}
           value={draft}
         />
         <button aria-label="Send request to NOVA" disabled={!canPrompt || !draft.trim()} type="submit"><Send size={16} /></button>
-        <small>CTRL + ENTER TO SEND · HUMAN APPROVAL REQUIRED</small>
+        <small>{mode === "ask" ? "LOCAL PROFILE + PUBLIC GITHUB FACTS · NO API BILLING" : "HOSTED CODE PROPOSAL · HUMAN APPROVAL REQUIRED"}</small>
       </form>
     </aside>
   );
@@ -214,6 +235,7 @@ export default function AgentAssistant() {
   const [open, setOpen] = useState(false);
   const [status, setStatus] = useState({ loading: true, enabled: false, configured: false, model: "", endpointHost: "", error: "" });
   const [messages, setMessages] = useState([welcomeMessage]);
+  const [mode, setMode] = useState("ask");
   const [draft, setDraft] = useState("");
   const [pendingProposal, setPendingProposal] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -249,7 +271,7 @@ export default function AgentAssistant() {
   async function sendPrompt(event) {
     event.preventDefault();
     const prompt = draft.trim();
-    if (!prompt || busy || pendingProposal || !status.enabled || !status.configured) return;
+    if (!prompt || busy || pendingProposal || !status.enabled || (mode === "code" && !status.configured)) return;
 
     const userMessage = { role: "user", content: prompt };
     const conversation = [...messages, userMessage];
@@ -259,19 +281,25 @@ export default function AgentAssistant() {
     setNotice("");
 
     try {
-      const response = await fetch("/api/agent/propose", {
+      const codeMode = mode === "code";
+      const response = await fetch(codeMode ? "/api/agent/propose" : "/api/agent/ask", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
+        body: JSON.stringify(codeMode ? {
           prompt,
           history: conversation.slice(1, -1).slice(-8).map(({ role, content }) => ({ role, content }))
-        })
+        } : { prompt })
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || "NOVA could not prepare a proposal.");
-      setMessages((current) => [...current, { role: "assistant", content: result.reply }]);
-      setUsage(result.usage || null);
-      if (result.proposalId && result.changes?.length) {
+      const reply = result.warning ? `${result.reply}\n\nNote: ${result.warning}` : result.reply;
+      setMessages((current) => [...current, {
+        role: "assistant",
+        content: reply,
+        sources: codeMode ? undefined : result.sources
+      }]);
+      setUsage(codeMode ? result.usage || null : null);
+      if (codeMode && result.proposalId && result.changes?.length) {
         setPendingProposal({ id: result.proposalId, changes: result.changes });
       }
     } catch (error) {
@@ -323,7 +351,7 @@ export default function AgentAssistant() {
     }
   }
 
-  const canPrompt = status.enabled && status.configured && !busy && !pendingProposal;
+  const canPrompt = status.enabled && (mode === "ask" || status.configured) && !busy && !pendingProposal;
 
   return (
     <>
@@ -332,7 +360,7 @@ export default function AgentAssistant() {
         aria-label={open ? "Close NOVA assistant" : "Open NOVA assistant"}
         className={`nova-launcher${open ? " nova-launcher--open" : ""}`}
         onClick={() => setOpen((isOpen) => !isOpen)}
-        title="Ask NOVA to propose a portfolio change"
+        title="Ask NOVA about Alokesh or the pool game"
         type="button"
       >
         {open ? <X size={20} /> : <AssistantMark />}
@@ -346,10 +374,12 @@ export default function AgentAssistant() {
           draft={draft}
           messageListRef={messageListRef}
           messages={messages}
+          mode={mode}
           notice={notice}
           onApprove={approveProposal}
           onDiscard={discardProposal}
           onDraftChange={(event) => setDraft(event.target.value)}
+          onModeChange={setMode}
           onMinimize={() => setOpen(false)}
           onPromptKeyDown={(event) => {
             if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {

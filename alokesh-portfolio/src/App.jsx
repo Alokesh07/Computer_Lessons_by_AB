@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useState } from "react";
-import AgentAssistant from "./components/AgentAssistant.jsx";
-import AmbientCanvas from "./components/AmbientCanvas.jsx";
-import DiwaliWebapp from "./components/DiwaliWebapp.jsx";
-import FestivalOverlay, { getFestivalTheme } from "./components/FestivalOverlay.jsx";
-import ObservanceOverlay from "./components/ObservanceOverlay.jsx";
-import PatrioticOverlay from "./components/PatrioticOverlay.jsx";
-import Portfolio from "./components/Portfolio.jsx";
+import AgentAssistant from "./components/assistant/AgentAssistant.jsx";
+import AmbientCanvas from "./components/shared/AmbientCanvas.jsx";
+import LeisureLobby from "./components/shared/LeisureLobby.jsx";
+import DiwaliWebapp from "./components/festivals/DiwaliWebapp.jsx";
+import FestivalOverlay, { getFestivalTheme } from "./components/festivals/FestivalOverlay.jsx";
+import ObservanceOverlay from "./components/festivals/ObservanceOverlay.jsx";
+import PatrioticOverlay from "./components/festivals/PatrioticOverlay.jsx";
+import EightBallPool from "./components/pool/EightBallPool.jsx";
+import Portfolio from "./components/portfolio/Portfolio.jsx";
 import { useIndianFestivals } from "./hooks/useIndianFestivals.js";
 import { useReveal } from "./hooks/useReveal.js";
 
@@ -27,7 +29,8 @@ function FestivalExperience({ event, theme, onClose }) {
 export default function App() {
   const { activeFestival, error, upcoming, status } = useIndianFestivals();
   const [festivalExperience, setFestivalExperience] = useState(null);
-  useReveal();
+  const [screen, setScreen] = useState("welcome");
+  useReveal(screen === "portfolio");
 
   useEffect(() => {
     const scrollProgress = document.querySelector(".scroll-progress span");
@@ -73,18 +76,48 @@ export default function App() {
   return (
     <>
       <AmbientCanvas />
-      <Portfolio
-        festivalStatus={status}
-        festivals={upcoming}
-        onOpenFestival={openFestival}
-      />
-      {status === "error" && (
-        <output className="calendar-error">
-          Indian festival calendar could not sync: {error}
-        </output>
+      {screen === "welcome" && (
+        <section className="entry-screen">
+          <div className="entry-topline"><span>ALOKESH<span className="entry-accent">.</span>DEV</span><span>CHOOSE YOUR EXPERIENCE</span></div>
+          <div className="entry-content">
+            <p className="entry-eyebrow">WELCOME / 01</p>
+            <h1>A little code.<br /><span>A little play.</span></h1>
+            <p className="entry-description">Step into my portfolio, or take a break and play a game.</p>
+            <div className="entry-options">
+              <button className="entry-option entry-option--portfolio" onClick={() => setScreen("portfolio")} type="button">
+                <span className="entry-option-index">01 / PORTFOLIO</span>
+                <strong>Explore my work</strong>
+                <span className="entry-option-note">Projects, experience & more <span aria-hidden="true">↗</span></span>
+              </button>
+              <button className="entry-option entry-option--leisure" onClick={() => setScreen("lobby")} type="button">
+                <span className="entry-option-index">02 / LEISURE</span>
+                <strong>Take a break</strong>
+                <span className="entry-option-note">Games, starting with 8-ball <span aria-hidden="true">↗</span></span>
+              </button>
+            </div>
+          </div>
+          <div className="entry-footer"><span>BUILT WITH INTENT</span><span>DESIGNED TO EXPLORE</span></div>
+        </section>
       )}
-      <FestivalExperience event={festivalExperience} onClose={closeFestival} theme={festivalTheme} />
-      <AgentAssistant />
+      {screen === "portfolio" && (
+        <>
+          <Portfolio
+            festivalStatus={status}
+            festivals={upcoming}
+            onOpenFestival={openFestival}
+          />
+          {status === "error" && (
+            <output className="calendar-error">
+              Indian festival calendar could not sync: {error}
+            </output>
+          )}
+          <FestivalExperience event={festivalExperience} onClose={closeFestival} theme={festivalTheme} />
+          <button className="experience-switch" onClick={() => setScreen("welcome")} type="button">LEISURE / HOME</button>
+        </>
+      )}
+      {screen === "lobby" && <LeisureLobby onBack={() => setScreen("welcome")} onPlay={() => setScreen("pool")} />}
+      {screen === "pool" && <EightBallPool onBack={() => setScreen("lobby")} onDashboard={() => setScreen("welcome")} />}
+      {(screen === "portfolio" || screen === "lobby") && <AgentAssistant />}
     </>
   );
 }
