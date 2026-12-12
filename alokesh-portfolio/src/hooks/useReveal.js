@@ -1,7 +1,8 @@
 import { useEffect } from "react";
 
-export function useReveal() {
+export function useReveal(active = true) {
   useEffect(() => {
+    if (!active) return undefined;
     const elements = document.querySelectorAll("[data-reveal]");
     const observer = new IntersectionObserver(
       (entries) => {
@@ -17,5 +18,5 @@ export function useReveal() {
 
     elements.forEach((element) => observer.observe(element));
     return () => observer.disconnect();
-  }, []);
+  }, [active]);
 }

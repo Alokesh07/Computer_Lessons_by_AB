@@ -2,4 +2,6 @@ node_modules/
 dist/
 .env
 .env.*
+!.env.example
+.local-data/
 npm-debug.log*
